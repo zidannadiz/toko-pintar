@@ -5,6 +5,7 @@ single indexed PostgreSQL table and filtered by SQL RPCs, so route behavior can
 be retained while Supabase remains the source of truth.
 """
 import asyncio
+import contextvars
 import hashlib
 import hmac
 import json
@@ -15,27 +16,92 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-import httpx
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+try:
+    from pyodide.ffi import to_js
+    from js import Object, fetch
+    _WORKERS_RUNTIME = True
+except ImportError:  # Keep the existing local/Render runtime usable during migration.
+    import httpx
+    to_js = Object = fetch = None
+    _WORKERS_RUNTIME = False
 
-SUPABASE_URL = os.getenv("SUPABASE_URL", "").rstrip("/")
-SUPABASE_SECRET_KEY = os.getenv("SUPABASE_SECRET_KEY", "")
-if not SUPABASE_URL or not SUPABASE_SECRET_KEY:
-    # Do not fail during import; health checks and startup can report a useful error.
-    _headers = {}
-else:
-    _headers = {"apikey": SUPABASE_SECRET_KEY}
-    if not SUPABASE_SECRET_KEY.startswith("sb_secret_"):
-        _headers["Authorization"] = f"Bearer {SUPABASE_SECRET_KEY}"
-client = httpx.AsyncClient(base_url=f"{SUPABASE_URL}/rest/v1" if SUPABASE_URL else "https://invalid.local/rest/v1",
-                           headers={**_headers, "Content-Type": "application/json"}, timeout=30)
+_request_env = contextvars.ContextVar("worker_env", default=None)
+
+
+def set_request_env(env):
+    return _request_env.set(env)
+
+
+def reset_request_env(token):
+    _request_env.reset(token)
+
+
+def get_env(name, default=""):
+    env = _request_env.get()
+    if env is not None:
+        try:
+            value = getattr(env, name)
+            if value is not None:
+                return str(value)
+        except Exception:
+            pass
+    return os.getenv(name, default)
+
+
+class FetchResponse:
+    def __init__(self, status_code, body):
+        self.status_code = status_code
+        self.text = body
+        self.is_error = status_code >= 400
+
+    def json(self):
+        return json.loads(self.text) if self.text else None
+
+
+class SupabaseFetchClient:
+    """Supabase REST client using the Workers Fetch API (no Python sockets)."""
+    async def post(self, path, json=None, headers=None):
+        return await self.request("POST", path, json=json, headers=headers)
+
+    async def request(self, method, path, json=None, headers=None):
+        url = get_env("SUPABASE_URL").rstrip("/")
+        key = get_env("SUPABASE_SECRET_KEY")
+        if not url or not key:
+            raise RuntimeError("SUPABASE_URL dan SUPABASE_SECRET_KEY belum diatur")
+        request_headers = {"apikey": key, "Content-Type": "application/json", **(headers or {})}
+        if not key.startswith("sb_secret_"):
+            request_headers["Authorization"] = f"Bearer {key}"
+        if not _WORKERS_RUNTIME:
+            response = await self._httpx().request(method, f"{url}/rest/v1{path}", json=json,
+                                                   headers=request_headers, timeout=30)
+            return FetchResponse(response.status_code, response.text)
+        init = {"method": method, "headers": to_js(request_headers, dict_converter=Object.fromEntries)}
+        if json is not None:
+            init["body"] = __import__("json").dumps(json, separators=(",", ":"))
+        response = await fetch(f"{url}/rest/v1{path}", to_js(init, dict_converter=Object.fromEntries))
+        body = await response.text()
+        return FetchResponse(int(response.status), str(body))
+
+    def _httpx(self):
+        client = getattr(self, "_local_client", None)
+        if client is None:
+            client = self._local_client = httpx.AsyncClient()
+        return client
+
+    async def aclose(self):
+        if not _WORKERS_RUNTIME and getattr(self, "_local_client", None):
+            await self._local_client.aclose()
+
+
+client = SupabaseFetchClient()
 WIB = ZoneInfo("Asia/Jakarta")
 bearer = HTTPBearer(auto_error=False)
 
 
 def _require_config():
-    if not SUPABASE_URL or not SUPABASE_SECRET_KEY:
+    if not get_env("SUPABASE_URL") or not get_env("SUPABASE_SECRET_KEY"):
         raise RuntimeError("SUPABASE_URL dan SUPABASE_SECRET_KEY harus diatur pada environment backend")
 
 
@@ -241,7 +307,7 @@ def create_token(user, hours=12):
     import base64
     payload = json.dumps({"sub": user["id"], "exp": int((datetime.now(timezone.utc) + timedelta(hours=hours)).timestamp())}, separators=(",", ":")).encode()
     body = base64.urlsafe_b64encode(payload).rstrip(b"=").decode()
-    sig = hmac.new(os.environ.get("JWT_SECRET", "").encode(), body.encode(), hashlib.sha256).digest()
+    sig = hmac.new(get_env("JWT_SECRET").encode(), body.encode(), hashlib.sha256).digest()
     return body + "." + base64.urlsafe_b64encode(sig).rstrip(b"=").decode()
 
 
@@ -249,7 +315,7 @@ def _decode_token(token):
     import base64
     try:
         body, signature = token.split(".", 1)
-        expected = base64.urlsafe_b64encode(hmac.new(os.environ.get("JWT_SECRET", "").encode(), body.encode(), hashlib.sha256).digest()).rstrip(b"=").decode()
+        expected = base64.urlsafe_b64encode(hmac.new(get_env("JWT_SECRET").encode(), body.encode(), hashlib.sha256).digest()).rstrip(b"=").decode()
         if not hmac.compare_digest(signature, expected): return None
         data = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
         return data if data.get("exp", 0) > datetime.now(timezone.utc).timestamp() else None

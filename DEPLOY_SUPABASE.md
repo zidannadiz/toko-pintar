@@ -1,36 +1,41 @@
-# Migrasi dan publish Toko Pintar
+# Deploy Toko Pintar ke Supabase dan Cloudflare
 
-Backend menggunakan Supabase PostgreSQL melalui API server FastAPI. Data aplikasi disimpan pada tabel `app_documents` sebagai dokumen JSONB per koleksi agar route yang sudah ada tetap berfungsi. Storage foto produk memakai bucket privat Supabase `product-images`.
+Backend FastAPI berjalan sebagai Python Worker. Data tetap disimpan di Supabase pada tabel `public.app_documents` dan foto produk di bucket privat `product-images`. Skema ini dipertahankan agar data yang sudah ada tidak dihapus saat pemindahan hosting.
 
-## 1. Siapkan Supabase
+## Supabase
 
-1. Buka proyek Supabase `toko-pintar` → **SQL Editor** → **New query**.
-2. Buka `backend/supabase_schema.sql`, salin seluruh isinya, lalu jalankan satu kali.
-3. Di **Project Settings → API**, salin Project URL dan **Secret key/server key**. Gunakan kunci server `sb_secret_...` (atau `service_role` lama) hanya di Render. Jangan gunakan `sb_publishable_...` untuk backend dan jangan pernah menaruh kunci server di Cloudflare/frontend atau GitHub.
+Skema berada di `backend/supabase_schema.sql`. Jalankan hanya jika belum pernah dijalankan pada proyek Supabase ini. Jika sebelumnya sudah dijalankan, jangan jalankan ulang untuk migrasi hosting ini.
 
-Skema ini membuat tabel dokumen, indeks, fungsi pencarian/perubahan yang digunakan adapter, serta bucket privat foto. Tabel mengaktifkan RLS dan aksesnya hanya lewat backend dengan kunci server.
+Siapkan Project URL dan **secret server key** (`sb_secret_...`). Jangan gunakan publishable key untuk Worker dan jangan menaruh secret pada frontend atau GitHub.
 
-## 2. Deploy API ke Render
+## Deploy API Worker
 
-1. Hubungkan repo GitHub `zidannadiz/toko-pintar` di Render. Berkas `render.yaml` menyiapkan service Python.
-2. Isi environment service:
-   - `SUPABASE_URL`: Project URL Supabase.
-   - `SUPABASE_SECRET_KEY`: kunci server Supabase.
-   - `INITIAL_ADMIN_EMAIL`: email admin pertama.
-   - `INITIAL_ADMIN_PASSWORD`: kata sandi admin kuat (minimal 8 karakter).
-   - `CORS_ORIGINS`: domain Cloudflare Pages, misalnya `https://toko-pintar.pages.dev`.
-   - Render membuat `JWT_SECRET` otomatis.
-3. Deploy dan pastikan pemeriksaan `https://<nama-service>.onrender.com/api/health` menampilkan status `ok`.
+1. Buka terminal pada folder `backend`.
+2. Pasang Python 3.13+, `uv`, dan akun CLI Wrangler/Cloudflare.
+3. Jalankan `uv run pywrangler deploy`.
+4. Atur secrets Worker berikut melalui Cloudflare Dashboard → Workers & Pages → `toko-pintar-api` → Settings → Variables and Secrets:
+   - `SUPABASE_URL`
+   - `SUPABASE_SECRET_KEY`
+   - `JWT_SECRET` (buat nilai acak panjang)
+   - `INITIAL_ADMIN_EMAIL`
+   - `INITIAL_ADMIN_PASSWORD` (minimal 8 karakter)
+   - `INITIAL_ADMIN_NAME` (opsional, default Admin)
+5. Pada `backend/wrangler.jsonc`, ganti `https://REPLACE-WITH-YOUR-PAGES-PROJECT.pages.dev` dengan domain Pages yang tepat, lalu deploy ulang. CORS hanya mengizinkan domain yang dicantumkan.
+6. Pastikan `https://<nama-worker>.workers.dev/api/health` memberi status `ok`.
 
-> Seed admin hanya dibuat jika email dan kata sandi awal diisi. Setelah dibuat, ubah kata sandi sesuai prosedur keamanan toko.
+> Worker membuat pengaturan toko dan akun admin awal saat permintaan pertama tiba. Jangan mengubah tabel atau mengimpor data sebelum memastikan aplikasi dapat masuk.
 
-## 3. Deploy frontend ke Cloudflare Pages
+## Deploy frontend ke Cloudflare Pages
 
-1. Buat Pages project dari repo yang sama.
-2. Set **Root directory** ke `frontend`, build command `yarn build`, dan output directory `build`.
-3. Tambahkan environment variable `REACT_APP_BACKEND_URL` dengan URL service Render tanpa `/api`, misalnya `https://toko-pintar-api.onrender.com`.
-4. Setelah deployment frontend mendapat domain tetap, pastikan `CORS_ORIGINS` di Render berisi domain tersebut lalu deploy ulang API.
+1. Buat Pages project dari repo GitHub `zidannadiz/toko-pintar`.
+2. Root directory: `frontend`; build command: `yarn build`; output directory: `build`.
+3. Tambahkan `REACT_APP_BACKEND_URL` pada environment variables Pages dengan URL Worker, tanpa `/api`, misalnya `https://toko-pintar-api.<akun>.workers.dev`.
+4. Jalankan deployment ulang Pages setelah mengatur variable tersebut.
 
-## Catatan migrasi
+## Catatan paket Cloudflare
 
-Skema awal berupa dokumen JSONB sengaja mempertahankan API penyimpanan yang dipakai route, sehingga tidak memerlukan penulisan ulang seluruh modul transaksi. Pencarian masih memakai fungsi SQL generik dan bukan tabel relasional khusus per entitas; untuk volume sangat besar, langkah lanjutan yang disarankan adalah memindahkan transaksi dan stok ke tabel relasional dan RPC transaksi atomik. Kode ini tidak menyalin data lama dari layanan sebelumnya. Impor backup JSON TokoPOS dapat dilakukan setelah admin masuk melalui menu pemulihan aplikasi.
+Paket Workers Free membatasi CPU hingga 10 ms per permintaan. Login memakai PBKDF2 310.000 putaran untuk menjaga keamanan hash kata sandi; uji login pada Worker. Jika terkena batas CPU, gunakan Workers Paid dengan batas CPU yang lebih tinggi. Jangan menurunkan putaran hash hanya untuk melewati batas.
+
+## Data dan skema
+
+Migrasi hosting ini mempertahankan model dokumen Supabase yang sudah dipasang (`app_documents` dan RPC terkait). Tidak ada tabel atau data yang dihapus. Jika nantinya ingin mengubahnya menjadi tabel POS relasional, buat migrasi tambahan yang menyalin dan memverifikasi data terlebih dahulu.

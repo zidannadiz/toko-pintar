@@ -1,22 +1,25 @@
-import asyncio
-import os
 import re
 from datetime import datetime
 from typing import List, Optional
-import requests
+from core import _WORKERS_RUNTIME, get_env
+if _WORKERS_RUNTIME:
+    from pyodide.ffi import to_js
+    from js import Object, Uint8Array, fetch
+else:
+    import asyncio
+    import requests
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Response
 from pydantic import BaseModel, Field
 from core import db, new_id, now_iso, audit, add_movement, any_user, manager
 
 router = APIRouter()
 
-STORAGE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/") + "/storage/v1/object"
 ALLOWED_IMG = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
 
 
 def init_storage(force: bool = False):
-    key = os.environ.get("SUPABASE_SECRET_KEY")
-    if not STORAGE_URL.startswith("https://") or not key:
+    key = get_env("SUPABASE_SECRET_KEY")
+    if not get_env("SUPABASE_URL").startswith("https://") or not key:
         raise RuntimeError("Supabase Storage belum dikonfigurasi")
     return key
 
@@ -30,22 +33,38 @@ def storage_headers(key: str, content_type: str = ""):
     return headers
 
 
-def put_object(path: str, data: bytes, ctype: str) -> dict:
+async def put_object(path: str, data: bytes, ctype: str) -> dict:
     from urllib.parse import quote
     key = init_storage()
-    r = requests.post(f"{STORAGE_URL}/product-images/{quote(path, safe='/')}",
-                      headers={**storage_headers(key, ctype), "x-upsert": "true"}, data=data, timeout=120)
-    r.raise_for_status()
+    url = f"{get_env('SUPABASE_URL').rstrip('/')}/storage/v1/object/product-images/{quote(path, safe='/')}"
+    headers = {**storage_headers(key, ctype), "x-upsert": "true"}
+    if _WORKERS_RUNTIME:
+        response = await fetch(url, to_js({
+            "method": "POST", "headers": to_js(headers, dict_converter=Object.fromEntries), "body": to_js(data)
+        }, dict_converter=Object.fromEntries))
+        if int(response.status) >= 400:
+            raise RuntimeError(f"Supabase Storage upload failed: {int(response.status)}")
+    else:
+        response = await asyncio.to_thread(requests.post, url, headers=headers, data=data, timeout=120)
+        response.raise_for_status()
     return {"path": path}
 
 
-def get_object(path: str):
+async def get_object(path: str):
     from urllib.parse import quote
     key = init_storage()
-    r = requests.get(f"{STORAGE_URL}/authenticated/product-images/{quote(path, safe='/')}",
-                     headers=storage_headers(key), timeout=60)
-    r.raise_for_status()
-    return r.content, r.headers.get("Content-Type", "application/octet-stream")
+    url = f"{get_env('SUPABASE_URL').rstrip('/')}/storage/v1/object/authenticated/product-images/{quote(path, safe='/')}"
+    if _WORKERS_RUNTIME:
+        response = await fetch(url, to_js({
+            "method": "GET", "headers": to_js(storage_headers(key), dict_converter=Object.fromEntries)
+        }, dict_converter=Object.fromEntries))
+        if int(response.status) >= 400:
+            raise RuntimeError(f"Supabase Storage download failed: {int(response.status)}")
+        body = Uint8Array.new(await response.arrayBuffer()).to_bytes()
+        return bytes(body), str(response.headers.get("content-type") or "application/octet-stream")
+    response = await asyncio.to_thread(requests.get, url, headers=storage_headers(key), timeout=60)
+    response.raise_for_status()
+    return response.content, response.headers.get("Content-Type", "application/octet-stream")
 
 
 class CategoryIn(BaseModel):
@@ -219,7 +238,7 @@ async def upload(file: UploadFile = File(...), user: dict = Depends(manager)):
         raise HTTPException(400, "Ukuran gambar maksimal 5 MB")
     path = f"products/{new_id()}.{ALLOWED_IMG[file.content_type]}"
     try:
-        result = await asyncio.to_thread(put_object, path, data, file.content_type)
+        result = await put_object(path, data, file.content_type)
     except Exception:
         raise HTTPException(502, "Gagal mengunggah gambar, coba lagi")
     await db.files.insert_one({"id": new_id(), "storage_path": result["path"], "original_filename": file.filename,
@@ -234,7 +253,7 @@ async def download(path: str, user: dict = Depends(any_user)):
     if not record:
         raise HTTPException(404, "File tidak ditemukan")
     try:
-        data, ctype = await asyncio.to_thread(get_object, path)
+        data, ctype = await get_object(path)
     except Exception:
         raise HTTPException(502, "Gagal memuat file")
     return Response(content=data, media_type=record.get("content_type", ctype),

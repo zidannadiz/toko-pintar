@@ -37,6 +37,7 @@ dist
 .env
 .env.*
 !.env.example
+.dev.vars*
 
 # Logs and debug files
 npm-debug.log*
