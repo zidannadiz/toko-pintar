@@ -10,34 +10,40 @@ from core import db, new_id, now_iso, audit, add_movement, any_user, manager
 
 router = APIRouter()
 
-STORAGE_BASE = (os.environ.get("INTEGRATION_PROXY_URL") or "").strip() or "https://integrations.emergentagent.com"
-STORAGE_URL = STORAGE_BASE.rstrip("/") + "/objstore/api/v1/storage"
-_storage_key = None
+STORAGE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/") + "/storage/v1/object"
 ALLOWED_IMG = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
 
 
 def init_storage(force: bool = False):
-    global _storage_key
-    if _storage_key and not force:
-        return _storage_key
-    r = requests.post(f"{STORAGE_URL}/init", json={"emergent_key": os.environ.get("EMERGENT_LLM_KEY")}, timeout=30)
-    r.raise_for_status()
-    _storage_key = r.json()["storage_key"]
-    return _storage_key
+    key = os.environ.get("SUPABASE_SECRET_KEY")
+    if not STORAGE_URL.startswith("https://") or not key:
+        raise RuntimeError("Supabase Storage belum dikonfigurasi")
+    return key
+
+
+def storage_headers(key: str, content_type: str = ""):
+    headers = {"apikey": key}
+    if not key.startswith("sb_secret_"):
+        headers["Authorization"] = f"Bearer {key}"
+    if content_type:
+        headers["Content-Type"] = content_type
+    return headers
 
 
 def put_object(path: str, data: bytes, ctype: str) -> dict:
-    r = requests.put(f"{STORAGE_URL}/objects/{path}", headers={"X-Storage-Key": init_storage(), "Content-Type": ctype},
-                     data=data, timeout=120)
-    if r.status_code == 404:
-        r = requests.put(f"{STORAGE_URL}/objects/{path}",
-                         headers={"X-Storage-Key": init_storage(True), "Content-Type": ctype}, data=data, timeout=120)
+    from urllib.parse import quote
+    key = init_storage()
+    r = requests.post(f"{STORAGE_URL}/product-images/{quote(path, safe='/')}",
+                      headers={**storage_headers(key, ctype), "x-upsert": "true"}, data=data, timeout=120)
     r.raise_for_status()
-    return r.json()
+    return {"path": path}
 
 
 def get_object(path: str):
-    r = requests.get(f"{STORAGE_URL}/objects/{path}", headers={"X-Storage-Key": init_storage()}, timeout=60)
+    from urllib.parse import quote
+    key = init_storage()
+    r = requests.get(f"{STORAGE_URL}/authenticated/product-images/{quote(path, safe='/')}",
+                     headers=storage_headers(key), timeout=60)
     r.raise_for_status()
     return r.content, r.headers.get("Content-Type", "application/octet-stream")
 
@@ -211,7 +217,7 @@ async def upload(file: UploadFile = File(...), user: dict = Depends(manager)):
     data = await file.read()
     if len(data) > 5 * 1024 * 1024:
         raise HTTPException(400, "Ukuran gambar maksimal 5 MB")
-    path = f"{os.environ['APP_NAME']}/products/{new_id()}.{ALLOWED_IMG[file.content_type]}"
+    path = f"products/{new_id()}.{ALLOWED_IMG[file.content_type]}"
     try:
         result = await asyncio.to_thread(put_object, path, data, file.content_type)
     except Exception:

@@ -18,6 +18,11 @@ async def root():
     return {"message": "TokoPOS API berjalan"}
 
 
+@api.get("/health")
+async def health():
+    return {"status": "ok", "database": "Supabase"}
+
+
 for r in (auth, catalog, sales, inventory, partners, purchasing, cash, reports, system):
     api.include_router(r.router)
 app.include_router(api)
@@ -33,14 +38,13 @@ app.add_middleware(
 
 @app.on_event("startup")
 async def startup():
+    missing = [name for name in ("SUPABASE_URL", "SUPABASE_SECRET_KEY", "JWT_SECRET") if not os.environ.get(name)]
+    if missing:
+        raise RuntimeError("Environment backend belum lengkap: " + ", ".join(missing))
     await seed_all()
-    try:
-        catalog.init_storage()
-        logger.info("Storage initialized")
-    except Exception as e:
-        logger.error(f"Storage init failed: {e}")
+    logger.info("Supabase database and storage configured")
 
 
 @app.on_event("shutdown")
 async def shutdown():
-    client.close()
+    await client.aclose()
