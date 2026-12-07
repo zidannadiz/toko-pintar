@@ -1,0 +1,253 @@
+{
+  "project_name": "TokoPOS - Aplikasi Kasir Toko Bangunan & Obat Pertanian",
+  "app_type": "dashboard / saas_app / pos_system",
+  "design_archetype": "ORGANIC & EARTHY meets HIGH-UTILITY TACTICAL",
+  "language": "id",
+  "locale": "id-ID",
+  "theme_strategy": "Light mode primary for high-readability store counters with dark mode toggle capability",
+  "typography": {
+    "font_family_heading": "Plus Jakarta Sans, sans-serif",
+    "font_family_body": "Plus Jakarta Sans, sans-serif",
+    "font_family_mono": "JetBrains Mono, monospace",
+    "google_fonts_url": "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap",
+    "hierarchy": {
+      "h1_hero": "text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight",
+      "h2_section": "text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight",
+      "h3_subsection": "text-lg sm:text-xl font-semibold",
+      "h4_card": "text-base sm:text-lg font-semibold",
+      "body": "text-sm sm:text-base leading-relaxed",
+      "caption": "text-xs text-slate-500 font-medium",
+      "pos_price_large": "text-2xl sm:text-3xl lg:text-4xl font-black font-mono tracking-tight",
+      "pos_price_cart": "text-base sm:text-lg font-bold font-mono"
+    }
+  },
+  "colors": {
+    "primary": {
+      "emerald_agri": "#15803D",
+      "emerald_hover": "#166534",
+      "emerald_light": "#DCFCE7",
+      "amber_hardware": "#D97706",
+      "amber_hover": "#B45309",
+      "amber_light": "#FEF3C7"
+    },
+    " neutrals": {
+      "bg_main": "#F8FAFC",
+      "bg_card": "#FFFFFF",
+      "border": "#E2E8F0",
+      "text_dark": "#0F172A",
+      "text_muted": "#64748B",
+      "surface_muted": "#F1F5F9"
+    },
+    "status": {
+      "success": "#16A34A",
+      "warning": "#EAB308",
+      "danger": "#DC2626",
+      "info": "#0284C7",
+      "tempo_credit": "#9333EA"
+    },
+    "gradients": {
+      "subtle_green": "bg-gradient-to-r from-emerald-700 to-teal-800",
+      "subtle_amber": "bg-gradient-to-r from-amber-600 to-orange-700",
+      "stat_card_glow": "bg-gradient-to-br from-white to-slate-50"
+    }
+  },
+  "layout_and_spacing": {
+    "sidebar_width": "w-64",
+    "collapsed_sidebar_width": "w-20",
+    "header_height": "h-16",
+    "container_padding": "p-4 sm:p-6 lg:p-8",
+    "card_padding": "p-4 sm:p-6",
+    "gap_system": "gap-4 sm:gap-6",
+    "grid_dashboard": "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6",
+    "grid_pos": "grid grid-cols-1 lg:grid-cols-12 gap-6 h-[calc(100vh-5rem)]",
+    "pos_left_catalog": "lg:col-span-7 xl:col-span-8 flex flex-col h-full",
+    "pos_right_cart": "lg:col-span-5 xl:col-span-4 flex flex-col h-full bg-white border border-slate-200 rounded-2xl shadow-sm"
+  },
+  "key_features_and_flows": [
+    {
+      "feature_id": "dashboard",
+      "name": "Dashboard Utama",
+      "elements": [
+        "Mode Sakelar Toko (Toko Bangunan / Toko Obat Pertanian / Gabungan)",
+        "Kartu Stat: Total Penjualan, Jumlah Transaksi, Keuntungan Kotor, Warning Stok Menipis",
+        "Grafik Penjualan 7 Hari / Bulanan (Recharts)",
+        "Tabel Produk Terlaris dengan Badge Stok",
+        "Peringatan Stok Kadaluarsa (Pestisida/Benih) & Minimal Stok (Semen/Paku)"
+      ]
+    },
+    {
+      "feature_id": "pos_kasir",
+      "name": "Halaman Kasir (Point of Sale)",
+      "elements": [
+        "Pencarian Cepat & Input Barcode Scanner (Simulasi Scan)",
+        "Filter Kategori Instan & Sakelar Jenis Barang (Meteran, Eceran, Sak, Botol)",
+        "Keranjang Belanja Interaktif: Qty Stepper, Input Diskon per Item / Total, Pajak (PPN 11%)",
+        "Modal Pembayaran Serbaguna: Tunai (dengan hitung kembalian cepat / tombol pecahan pas), QRIS, Transfer Bank, Kartu Debit/Kredit, E-Wallet, dan Piutang/Tempo",
+        "Modal Struk Belanja Kasir (Cetak / Simulasikan Cetak Thermal 58mm/80mm & PDF)"
+      ]
+    },
+    {
+      "feature_id": "produk_kategori",
+      "name": "Produk & Kategori",
+      "elements": [
+        "Tabel Master Data Produk dengan Tag Satuan (Sak, Kg, Batang, Liter, Botol, Pcs)",
+        "Kategori Toko Bangunan (Semen, Cat, Pipa, Besi, Alat Tukang) & Obat Pertanian (Insektisida, Fungisida, Pupuk, Benih, Sprayer)",
+        "Modal Tambah/Edit Produk dengan Harga Grosir & HPP"
+      ]
+    },
+    {
+      "feature_id": "persediaan_stok",
+      "name": "Persediaan & Inventaris",
+      "elements": [
+        "Riwayat Stok Masuk (Purchase) & Stok Keluar",
+        "Penyesuaian Stok (Stock Opname) & Form Barang Rusak / Kadaluarsa",
+        "Alert Stok Kritis & Tanggal Kadaluarsa Obat Pertanian"
+      ]
+    },
+    {
+      "feature_id": "pelanggan_pemasok",
+      "name": "Pelanggan & Pemasok",
+      "elements": [
+        "Daftar Pelanggan (Petani, Kontraktor, Pemilik Rumah) & Catatan Piutang Tempo",
+        "Daftar Pemasok (Distributor Semen, Distributor Pupuk & Obat)"
+      ]
+    },
+    {
+      "feature_id": "kas_shift",
+      "name": "Manajemen Kas & Shift Kasir",
+      "elements": [
+        "Buka Shift: Modal Awal Kasir",
+        "Catat Uang Masuk / Out-of-pocket Expense",
+        "Tutup Shift: Hitung Saldo Akhir, Selisih Kas, & Cetak Ringkasan Shift"
+      ]
+    },
+    {
+      "feature_id": "laporan",
+      "name": "Laporan & Analisis",
+      "elements": [
+        "Filter Rentang Tanggal (Hari ini, 7 hari, Bulan ini, Kustom)",
+        "Laporan Penjualan, Laporan Laba Rugi, Laporan Stok, Laporan Piutang",
+        "Ekspor Data ke PDF & Excel (.xlsx)"
+      ]
+    },
+    {
+      "feature_id": "pengguna_akses",
+      "name": "Pengguna & Riwayat Aktivitas",
+      "elements": [
+        "Multi Role: Admin Utama, Kasir, Pemilik Toko",
+        "Audit Log / Log Aktivitas Transaksi & Pembatalan"
+      ]
+    },
+    {
+      "feature_id": "retur_batal",
+      "name": "Retur & Pembatalan Transaksi",
+      "elements": [
+        "Form Retur Barang Rusak / Salah Beli",
+        "Otorisasi Pembatalan Nota dengan Alasan"
+      ]
+    },
+    {
+      "feature_id": "pengaturan",
+      "name": "Pengaturan Toko & System",
+      "elements": [
+        "Profil Toko (Nama, Alamat, No Telp, Logo Header Struk)",
+        "Pengaturan Pajak (PPN/Non-PPN) & Diskon Default",
+        "Pengaturan Struk & Thermal Printer",
+        "Backup & Restore Data Database Local"
+      ]
+    }
+  ],
+  "image_urls": {
+    "agricultural_products": [
+      {
+        "url": "https://images.unsplash.com/photo-1711900176901-b37869aadde9?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NzF8MHwxfHNlYXJjaHwzfHxhZ3JpY3VsdHVyZSUyMGZlcnRpbGl6ZXIlMjBwZXN0aWNpZGUlMjBmYXJtaW5nJTIwc3VwcGxpZXMlMjBwcm9kdWN0fGVufDB8fHxncmVlbnwxNzkyMzg1ODUxfDA&ixlib=rb-4.1.0&q=85",
+        "description": "Spraying agricultural crops - Pertanian & Pestisida",
+        "category": "hero_agri"
+      },
+      {
+        "url": "https://images.pexels.com/photos/35763359/pexels-photo-35763359.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "description": "Farmer in rice field applying crop care",
+        "category": "banner_agri"
+      }
+    ],
+    "hardware_building_products": [
+      {
+        "url": "https://images.unsplash.com/photo-1631856954913-c751a44490ec?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1ODB8MHwxfHNlYXJjaHwxfHxoYXJkd2FyZSUyMHN0b3JlJTIwYnVpbGRpbmclMjBtYXRlcmlhbHMlMjB0b29scyUyMGVxdWlwbWVudCUyMHByb2R1Y3R8ZW58MHx8fHwxNzkyMzg1ODUxfDA&ixlib=rb-4.1.0&q=85",
+        "description": "Hardware store shelf with building supplies & tools",
+        "category": "store_hardware"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1759200165738-6366977a73c6?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1ODB8MHwxfHNlYXJjaHwyfHxoYXJkd2FyZSUyMHN0b3JlJTIwYnVpbGRpbmclMjBtYXRlcmlhbHMlMjB0b29scyUyMGVxdWlwbWVudCUyMHByb2R1Y3R8ZW58MHx8fHwxNzkyMzg1ODUxfDA&ixlib=rb-4.1.0&q=85",
+        "description": "Wall display of assorted tools and hardware in a store",
+        "category": "tools_hardware"
+      }
+    ]
+  },
+  "component_design_rules": {
+    "buttons": {
+      "primary_pos": "bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-all active:scale-95 flex items-center justify-center gap-2",
+      "accent_hardware": "bg-amber-600 hover:bg-amber-700 text-white font-bold py-3 px-6 rounded-xl shadow-md transition-all active:scale-95 flex items-center justify-center gap-2",
+      "action_pay": "bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white text-lg font-extrabold py-4 px-6 rounded-2xl shadow-lg w-full transition-all active:scale-[0.98] flex items-center justify-between",
+      "quick_qty": "h-9 w-9 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold flex items-center justify-center border border-slate-300 transition-colors"
+    },
+    "cards": {
+      "product_item": "bg-white border border-slate-200 hover:border-emerald-500 rounded-xl p-3 shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col justify-between group relative overflow-hidden",
+      "stat_widget": "bg-white border border-slate-200 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all"
+    },
+    "inputs": {
+      "search_barcode": "w-full pl-11 pr-12 py-3 bg-white border-2 border-slate-300 focus:border-emerald-600 rounded-xl text-base font-medium shadow-sm outline-none transition-all placeholder:text-slate-400",
+      "table_input": "px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-sm focus:bg-white focus:border-emerald-600 outline-none"
+    },
+    "tables": {
+      "wrapper": "w-full overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm",
+      "header": "bg-slate-50 text-slate-700 font-semibold text-xs uppercase tracking-wider text-left border-b border-slate-200",
+      "row": "border-b border-slate-100 hover:bg-slate-50/80 transition-colors text-sm text-slate-800"
+    }
+  },
+  "testing_and_qa": {
+    "data_testid_convention": "All interactive elements, buttons, inputs, tabs, carts, prices, totals, and modals MUST feature unique kebab-case data-testid attributes.",
+    "mandatory_data_testids": [
+      "pos-search-input",
+      "pos-barcode-scan-btn",
+      "pos-category-filter",
+      "pos-store-type-toggle",
+      "pos-product-card-{id}",
+      "pos-cart-item-{id}",
+      "pos-cart-qty-plus-{id}",
+      "pos-cart-qty-minus-{id}",
+      "pos-cart-subtotal",
+      "pos-cart-tax",
+      "pos-cart-discount-input",
+      "pos-cart-total-price",
+      "pos-pay-button",
+      "payment-modal",
+      "payment-method-cash",
+      "payment-method-qris",
+      "payment-method-transfer",
+      "payment-method-tempo",
+      "payment-cash-input",
+      "payment-change-display",
+      "payment-submit-btn",
+      "receipt-modal",
+      "receipt-print-btn",
+      "nav-item-dashboard",
+      "nav-item-kasir",
+      "nav-item-produk",
+      "nav-item-stok",
+      "nav-item-pelanggan",
+      "nav-item-laporan",
+      "nav-item-kas",
+      "nav-item-pengaturan"
+    ]
+  },
+  "instructions_to_main_agent": [
+    "Build a complete, responsive, highly functional single-page React POS application with clear routing/tabbing for all required modules.",
+    "Include pre-populated realistic initial mock data in Bahasa Indonesia for BOTH Toko Bangunan (Semen Tiga Roda, Cat Dulux, Pipa PVC 2 inch, Paku Beton 5cm, Besi Beton 10mm) AND Toko Obat Pertanian (Pupuk NPK Mutiara, Pestisida Gramoxone, Fungisida Antracol, Benih Padi Hibrida, Handsprayer Elektrik).",
+    "Ensure the Kasir screen is lightning fast: clicking a product card or scanning barcode instantly adds/increments item in cart with audio/visual feedback.",
+    "Support flexible units of measure (Sak, Botol, Kg, Meter, Batang, Pcs, Dus) and wholesale discounts.",
+    "Include quick payment calculation for cash (e.g. Pecahan Pas, Rp 50.000, Rp 100.000, Rp 200.000) with real-time change calculation.",
+    "Add printable thermal receipt preview with store name, address, transaction timestamp, cashier name, itemized list, subtotal, tax, payment method, change, and barcode.",
+    "Use Lucide-React icons and Sonner for clear visual notifications upon actions like adding to cart, completing transaction, updating stock, or shift closing.",
+    "Strictly follow all contrast and accessibility guidelines. Ensure NO transparent background on dropdowns, headers, or overlays."
+  ]
+}
