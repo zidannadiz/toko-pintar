@@ -297,9 +297,10 @@ async def _password_digest(password, salt, rounds):
     password_bytes.assign(password)
     salt_bytes = Uint8Array.new(len(salt))
     salt_bytes.assign(salt)
+    key_usages = to_js(["deriveBits"])
     key = await crypto.subtle.importKey(
         "raw", password_bytes, to_js({"name": "PBKDF2"}, dict_converter=Object.fromEntries),
-        False, ["deriveBits"],
+        False, key_usages,
     )
     params = to_js(
         {"name": "PBKDF2", "salt": salt_bytes, "iterations": rounds, "hash": "SHA-256"},
