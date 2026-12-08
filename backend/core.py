@@ -312,8 +312,8 @@ async def _password_digest(password, salt, rounds):
 
 async def hash_password(password):
     salt = secrets.token_bytes(16)
-    digest = await _password_digest(password.encode(), salt, 310000)
-    return "pbkdf2_sha256$310000$" + salt.hex() + "$" + digest.hex()
+    digest = await _password_digest(password.encode(), salt, 100000)
+    return "pbkdf2_sha256$100000$" + salt.hex() + "$" + digest.hex()
 
 
 async def verify_password(password, encoded):
