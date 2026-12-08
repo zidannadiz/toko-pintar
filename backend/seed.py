@@ -15,5 +15,5 @@ async def seed_all():
     if email and password and not await db.users.find_one({"email": email}):
         await db.users.insert_one({
             "id": new_id(), "name": get_env("INITIAL_ADMIN_NAME", "Admin"), "email": email,
-            "role": "admin", "active": True, "password_hash": hash_password(password), "created_at": now_iso(),
+            "role": "admin", "active": True, "password_hash": await hash_password(password), "created_at": now_iso(),
         })

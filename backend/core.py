@@ -20,11 +20,11 @@ from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 try:
     from pyodide.ffi import to_js
-    from js import Object, fetch
+    from js import Object, Uint8Array, crypto, fetch
     _WORKERS_RUNTIME = True
 except ImportError:  # Keep the existing local/Render runtime usable during migration.
     import httpx
-    to_js = Object = fetch = None
+    to_js = Object = Uint8Array = crypto = fetch = None
     _WORKERS_RUNTIME = False
 
 _request_env = contextvars.ContextVar("worker_env", default=None)
@@ -289,16 +289,36 @@ def wib_day(value):
     return value.astimezone(WIB).strftime("%Y-%m-%d")
 
 
-def hash_password(password):
+async def _password_digest(password, salt, rounds):
+    if not _WORKERS_RUNTIME:
+        return hashlib.pbkdf2_hmac("sha256", password, salt, rounds)
+
+    password_bytes = Uint8Array.new(len(password))
+    password_bytes.assign(password)
+    salt_bytes = Uint8Array.new(len(salt))
+    salt_bytes.assign(salt)
+    key = await crypto.subtle.importKey(
+        "raw", password_bytes, to_js({"name": "PBKDF2"}, dict_converter=Object.fromEntries),
+        False, ["deriveBits"],
+    )
+    params = to_js(
+        {"name": "PBKDF2", "salt": salt_bytes, "iterations": rounds, "hash": "SHA-256"},
+        dict_converter=Object.fromEntries,
+    )
+    result = await crypto.subtle.deriveBits(params, key, 256)
+    return bytes(Uint8Array.new(result).to_py())
+
+
+async def hash_password(password):
     salt = secrets.token_bytes(16)
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 310000)
+    digest = await _password_digest(password.encode(), salt, 310000)
     return "pbkdf2_sha256$310000$" + salt.hex() + "$" + digest.hex()
 
 
-def verify_password(password, encoded):
+async def verify_password(password, encoded):
     try:
         _, rounds, salt, digest = encoded.split("$")
-        actual = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), int(rounds)).hex()
+        actual = (await _password_digest(password.encode(), bytes.fromhex(salt), int(rounds))).hex()
         return hmac.compare_digest(actual, digest)
     except Exception: return False
 

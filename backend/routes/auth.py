@@ -43,7 +43,8 @@ async def login(body: LoginIn, request: Request):
             raise HTTPException(429, f"Terlalu banyak percobaan gagal. Coba lagi dalam {LOCK_MINUTES} menit.")
         await db.login_attempts.delete_one({"identifier": ident})
     user = await db.users.find_one({"email": email})
-    if not user or not verify_password(body.password, user["password_hash"]):
+    valid_password = await verify_password(body.password, user["password_hash"]) if user else False
+    if not valid_password:
         await db.login_attempts.update_one({"identifier": ident},
                                            {"$inc": {"count": 1}, "$set": {"last": now_iso()}}, upsert=True)
         raise HTTPException(401, "Email atau kata sandi salah")
@@ -74,9 +75,11 @@ async def change_password(body: PasswordIn, user: dict = Depends(any_user)):
     if len(body.new_password) < int(settings["min_password_length"]):
         raise HTTPException(400, f"Kata sandi minimal {settings['min_password_length']} karakter")
     full = await db.users.find_one({"id": user["id"]})
-    if not verify_password(body.old_password, full["password_hash"]):
+    valid_password = await verify_password(body.old_password, full["password_hash"]) if full else False
+    if not valid_password:
         raise HTTPException(400, "Kata sandi lama salah")
-    await db.users.update_one({"id": user["id"]}, {"$set": {"password_hash": hash_password(body.new_password)}})
+    password_hash = await hash_password(body.new_password)
+    await db.users.update_one({"id": user["id"]}, {"$set": {"password_hash": password_hash}})
     await audit(user, "ubah_password", "user", user["id"], "Mengubah kata sandi sendiri")
     return {"ok": True}
 
@@ -100,8 +103,9 @@ async def create_user(body: UserIn, user: dict = Depends(manager)):
     email = body.email.lower()
     if await db.users.find_one({"email": email}):
         raise HTTPException(400, "Email sudah terdaftar")
+    password_hash = await hash_password(body.password)
     doc = {"id": new_id(), "name": body.name.strip(), "email": email, "role": body.role,
-           "active": body.active, "password_hash": hash_password(body.password), "created_at": now_iso()}
+           "active": body.active, "password_hash": password_hash, "created_at": now_iso()}
     await db.users.insert_one(doc)
     await audit(user, "tambah", "user", doc["id"], f"Menambah pengguna {email} ({body.role})")
     return public_user(doc)
@@ -123,7 +127,7 @@ async def update_user(uid: str, body: UserIn, user: dict = Depends(manager)):
         settings = await get_settings()
         if len(body.password) < int(settings["min_password_length"]):
             raise HTTPException(400, f"Kata sandi minimal {settings['min_password_length']} karakter")
-        upd["password_hash"] = hash_password(body.password)
+        upd["password_hash"] = await hash_password(body.password)
     await db.users.update_one({"id": uid}, {"$set": upd})
     await audit(user, "ubah", "user", uid, f"Mengubah pengguna {email}" + (" + reset sandi" if body.password else ""))
     return await db.users.find_one({"id": uid}, {"_id": 0, "password_hash": 0})
